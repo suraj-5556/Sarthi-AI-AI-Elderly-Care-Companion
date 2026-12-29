@@ -1,0 +1,12 @@
+[project]
+name = "sarthi-ai-ai-elderly-care-companion"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "nemoguardrails>=0.25.0",
+    "python-dotenv>=1.2.5",
+    "sarvamai>=0.1.52",
+    "typescript>=0.0.12",
+]
