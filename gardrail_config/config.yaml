@@ -2,10 +2,10 @@
 models:
   - type: main
     engine: google_genai
-    model: gemini-2.5-flash
+    model: gemini-3-flash-preview
     parameters:
       temperature: 0.2
-      max_tokens: 500
+      max_output_tokens: 500
 
 instructions:
   - type: general

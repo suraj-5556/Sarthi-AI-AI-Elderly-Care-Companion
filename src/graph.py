@@ -1,12 +1,23 @@
+import os
 import sqlite3
 from typing import Any, Literal
 
+from dotenv import load_dotenv
+
+load_dotenv()
+os.environ.setdefault("LANGSMITH_OTEL_ENABLED", "true")
+os.environ.setdefault("LANGSMITH_OTEL_ONLY", "true")
+os.environ.setdefault("LANGSMITH_TRACING", "true")
+
+import logfire
 from config import get_policy_violation_message
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langmem.short_term import SummarizationNode
 from src.AICompanion import Companion
+
+logfire.configure(send_to_logfire="if-token-present")
 
 SAMPLE_CONFIG = {"configurable": {"thread_id": "1"}}
 
@@ -39,11 +50,14 @@ def create_langgraph_graph(
         return {"cleaned_audio": cleaned}
 
     def stt_node(state: CompanionState):
-        transcript = companion.stt(state["cleaned_audio"])
+        # transcript = companion.stt(state["cleaned_audio"])
+        transcript = companion.stt(state["audio_input"])
         return {"transcript": transcript}
 
     def guardrails_node(state: CompanionState):
-        result = companion.guardrails(state["transcript"])
+        result = companion.guardrails(state["transcript"])[0]["text"]
+        print("gardial node")   
+        print(result)
         if "yes" in result.strip().lower():
             return {
                 "guardrail_result": result,
@@ -52,8 +66,13 @@ def create_langgraph_graph(
         return {"guardrail_result": result}
 
     def route_guardrails(state: CompanionState) -> Literal["yes", "no"]:
-        if "yes" in state.get("guardrail_result", "").strip().lower():
+        result = state["guardrail_result"].strip().lower()
+        print("route node")
+        print(result)
+
+        if result == "yes":
             return "yes"
+
         return "no"
 
     def chat_and_tts_node(state: CompanionState):
@@ -77,8 +96,9 @@ def create_langgraph_graph(
     builder.add_node("chat_and_tts", chat_and_tts_node)
     builder.add_node("policy_violation", policy_violation_node)
 
-    builder.add_edge(START, "clean_audio")
-    builder.add_edge("clean_audio", "stt")
+    # builder.add_edge(START, "clean_audio")
+    # builder.add_edge("clean_audio", "stt")
+    builder.add_edge(START, "stt")
     builder.add_edge("stt", "guardrails")
     builder.add_conditional_edges(
         "guardrails",
@@ -101,13 +121,13 @@ def create_langgraph_graph(
 # graph.invoke({"audio_input": "output/audio.wav"}, config=SAMPLE_CONFIG)
 
 # from IPython.display import Image, display
-c = Companion("English")
-graph = create_langgraph_graph(companion=c,)
-import time
-time.sleep(10)
-print("started")
+# c = Companion("English")
+# graph = create_langgraph_graph(companion=c,)
+# import time
+# time.sleep(10)
+# print("started")
 
-graph.invoke({"audio_input": "audio.wav"}, config=SAMPLE_CONFIG)
+# graph.invoke({"audio_input": "audio.wav"}, config=SAMPLE_CONFIG)
 
 # png_data = graph.get_graph().draw_mermaid_png()
 
